@@ -1,0 +1,11 @@
+{
+  "awsProfile": "my-sso-profile",
+  "intervalSec": 300,
+  "providers": ["gcloud", "aws"],
+  "env": {
+    "all": { "SSL_CERT_FILE": "/path/to/ca-bundle.pem", "REQUESTS_CA_BUNDLE": "/path/to/ca-bundle.pem" },
+    "gcloud": {},
+    "aws": { "AWS_CA_BUNDLE": "/path/to/ca-bundle.pem" }
+  },
+  "paths": {}
+}

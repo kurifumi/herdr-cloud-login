@@ -1,0 +1,25 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Cloud Login: gcloud",
+      "command": "cloud-login.login-gcloud",
+      "words": "gcloud gcp google login auth"
+    },
+    {
+      "title": "Cloud Login: AWS SSO",
+      "command": "cloud-login.login-aws",
+      "words": "aws sso login auth"
+    },
+    {
+      "title": "Cloud Login: Check now",
+      "command": "cloud-login.refresh",
+      "words": "gcloud aws login status refresh"
+    },
+    {
+      "title": "Cloud Login: Settings",
+      "command": "cloud-login.settings",
+      "words": "gcloud aws login settings config certificate proxy"
+    }
+  ]
+}
