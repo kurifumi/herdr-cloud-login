@@ -23,7 +23,7 @@ Each service is an icon; the dot next to it shows the state. In the settings you
 
 GCP uses Herdr's bundled `icons/gcloud.svg`; AWS uses the mod's `aws.svg` (single colour, drawn in the theme's text colour).
 
-**Hover an icon** for a one-line summary such as `AWS: logined（until: 17:42）`. `until` is the estimated end of the session, `learning…` until it is known (`expired` / `unknown` / `checking…` / `not installed` otherwise).
+**Hover an icon** for a one-line summary such as `AWS: logged in (until 17:42)`. `until` is the estimated end of the session, `learning…` until it is known (`expired` / `unknown` / `checking…` / `not installed` otherwise).
 
 **Click an icon** for a detail popup above the footer:
 
@@ -31,11 +31,11 @@ GCP uses Herdr's bundled `icons/gcloud.svg`; AWS uses the mod's `aws.svg` (singl
 - Token expiry: the access token's expiry (gcloud: `~/.config/gcloud/access_tokens.db`, AWS: `~/.aws/sso/cache`). Both last about an hour and are refreshed automatically. When the login (session) itself ends is an organisation setting and is not stored locally.
 - Login time and the estimated end of the session
 - The error, when something failed
-- `再確認` (check again) and `再ログイン` / `ログイン` (log in) buttons, `ターミナルで実行` (run in a terminal) at the bottom left, and the settings (gear) at the top right
+- `Check again` and `Log in again` / `Log in` buttons, `Run in terminal` at the bottom left, and the settings (gear) at the top right
 
 <img src="docs/images/popup.png" width="338" alt="Detail popup for AWS: session ending soon, with profile, account, role, user, login time and expiries">
 
-The UI text is Japanese.
+The UI is in English or Japanese: pick one under Language in the settings (English by default).
 
 ## Logging in
 
@@ -43,7 +43,7 @@ The login button (and a click on a notification) runs the login command **in the
 
 - While it waits, the dot and the popup's state pulse. Pressing again does not start a second login.
 - When it ends, a notification says whether it worked, and the state is checked again at once.
-- If it fails (no browser, or the CLI wants typed input, which the background run cannot give, so it fails at once), click the notification to run it in a terminal instead. `ターミナルで実行` in the popup does the same.
+- If it fails (no browser, or the CLI wants typed input, which the background run cannot give, so it fails at once), click the notification to run it in a terminal instead. `Run in terminal` in the popup does the same.
 - It waits up to 5 minutes and cannot be cancelled. If you log in some other way meanwhile (for example in a terminal), the wait ends as soon as a check sees the login.
 
 | Service | Check | Login |
@@ -69,7 +69,7 @@ Neither CLI stores when its session ends, so the mod learns it.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods/cloud-login
-cp mods/cloud-login/{main.js,model.js,mod.json,aws.svg,gear.svg,config.example.json,jsconfig.json} ~/.config/herdr-app/mods/cloud-login/
+cp mods/cloud-login/{main.js,model.js,i18n.js,mod.json,aws.svg,gear.svg,config.example.json,jsconfig.json} ~/.config/herdr-app/mods/cloud-login/
 herdr-app check ~/.config/herdr-app/mods/cloud-login
 ```
 
@@ -95,13 +95,13 @@ Open them with the gear at the top right of the popup, or `Cloud Login: Settings
 
 <img src="docs/images/settings.png" width="499" alt="Settings dialog with Shared, GCP and AWS sections">
 
-- **Shared (共通):** the check interval (at least 30 s, 300 s by default), the dot colours (vivid by default, or the theme's; samples are shown), and variables passed to both CLIs (a proxy's CA bundle in `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, ...)
+- **Shared:** the language (EN / JA), the check interval (at least 30 s, 300 s by default), the dot colours (vivid by default, or the theme's; samples are shown), and variables passed to both CLIs (a proxy's CA bundle in `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, ...)
 - **GCP:** show it in the footer or not, where `gcloud` is, and variables only gcloud gets (`CLOUDSDK_PYTHON`, ...)
 - **AWS:** show it in the footer or not, the profile (empty: the first SSO profile in `~/.aws/config`, or in `AWS_CONFIG_FILE` if set), where `aws` is, and variables only aws gets (`AWS_CA_BUNDLE`, `AWS_REGION`, ...)
 
 Variables are one `NAME=value` per line; a service's own value wins over a shared one with the same name. `CLOUDSDK_CONFIG` and `AWS_CONFIG_FILE` set here also tell the mod where to read the CLIs' files. An empty CLI path means: look in PATH and the usual install places.
 
-`シェルから取り込む` (import from shell) runs `zsh -lic` once to read your `.zshrc`, and fills the fields with a fixed set of variables (CA bundles, config files, Python, region, proxy) and where `gcloud` / `aws` are. `AWS_*` go to AWS, `CLOUDSDK_*` to GCP, the rest to Shared. Nothing is used until you press `保存` (save).
+`Import from shell` runs `zsh -lic` once to read your `.zshrc`, and fills the fields with a fixed set of variables (CA bundles, config files, Python, region, proxy) and where `gcloud` / `aws` are. `AWS_*` go to AWS, `CLOUDSDK_*` to GCP, the rest to Shared. Nothing is used until you press `Save`.
 
 ### How variables are passed
 
@@ -118,7 +118,7 @@ Settings are saved to `~/.config/herdr-app/mods/cloud-login/config.json` (see `c
 - Variables for the CLIs travel as command arguments and are visible to other processes on the machine (see above). Secret-looking names and URLs with a password, with or without a scheme (`user:pass@proxy:8080`), cannot be saved.
 - The popup and notifications show the account (email address), the AWS account ID, the role name and the last lines of an error. Mind this when sharing your screen.
 - Herdr's shared store, which is saved to disk and readable by other mods, gets only the state (`cloud-login.status`: logged in or not, expiry times). Who is logged in (ARN, account, project, profile) and error text stay in memory. Note that Herdr mods are trusted code: any installed mod can read `~/.aws` and `~/.config/gcloud` itself.
-- `シェルから取り込む` runs `zsh -lic` once when pressed (so your `.zshrc` runs).
+- `Import from shell` runs `zsh -lic` once when pressed (so your `.zshrc` runs).
 
 ## Development
 

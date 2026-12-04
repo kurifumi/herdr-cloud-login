@@ -23,7 +23,7 @@ gcloud と AWS CLI（SSO）のログイン状態を [Herdr](https://herdr.dev) �
 
 GCP は Herdr 同梱の `icons/gcloud.svg`、AWS は Mod 内の `aws.svg`（単色、テーマの文字色で表示）を使います。
 
-**アイコンにマウスを乗せると** `AWS: logined（until: 17:42）` のような一行を表示します。`until` は推定のセッション期限で、まだ分からないうちは `learning…` です（`expired` / `unknown` / `checking…` / `not installed`）。
+**アイコンにマウスを乗せると** `AWS: ログイン中（期限: 17:42）` のような一行を表示します。期限は推定のセッション期限で、まだ分からないうちは `学習中…` です（ほかに `切れています` / `確認できません` / `確認中…` / `未インストール`）。
 
 **アイコンをクリックすると詳細ポップアップ**がフッターの上に開きます。
 
@@ -34,6 +34,8 @@ GCP は Herdr 同梱の `icons/gcloud.svg`、AWS は Mod 内の `aws.svg`（単�
 - `再確認` と `再ログイン`（切れているときは `ログイン`）ボタン、左下に `ターミナルで実行`、右上に設定（歯車）
 
 <img src="docs/images/popup.png" width="338" alt="AWS の詳細ポップアップ。まもなくセッションが切れる状態で、プロファイル・アカウント・ロール・ユーザー・ログイン時刻・期限を表示">
+
+表示は英語と日本語から選べます。既定は英語なので、日本語にするには設定の「Language」で `JA` を選んでください。
 
 ## ログイン
 
@@ -67,7 +69,7 @@ GCP は Herdr 同梱の `icons/gcloud.svg`、AWS は Mod 内の `aws.svg`（単�
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods/cloud-login
-cp mods/cloud-login/{main.js,model.js,mod.json,aws.svg,gear.svg,config.example.json,jsconfig.json} ~/.config/herdr-app/mods/cloud-login/
+cp mods/cloud-login/{main.js,model.js,i18n.js,mod.json,aws.svg,gear.svg,config.example.json,jsconfig.json} ~/.config/herdr-app/mods/cloud-login/
 herdr-app check ~/.config/herdr-app/mods/cloud-login
 ```
 
@@ -95,7 +97,7 @@ herdr-app check ~/.config/herdr-app/mods/cloud-login
 
 <img src="docs/images/settings.png" width="499" alt="共通・GCP・AWS に分かれた設定画面">
 
-- **共通:** 確認間隔（最小 30 秒、既定 300 秒）、ドットの色（「はっきりした色」＝既定、または「テーマに従う」。画面にサンプルが出ます）、両方の CLI に渡す環境変数（社内プロキシの証明書 `SSL_CERT_FILE`、`REQUESTS_CA_BUNDLE` など）
+- **共通:** 言語（EN / JA）、確認間隔（最小 30 秒、既定 300 秒）、ドットの色（「はっきりした色」＝既定、または「テーマに従う」。画面にサンプルが出ます）、両方の CLI に渡す環境変数（社内プロキシの証明書 `SSL_CERT_FILE`、`REQUESTS_CA_BUNDLE` など）
 - **GCP:** フッターに表示するか、`gcloud` の場所、gcloud だけに渡す環境変数（`CLOUDSDK_PYTHON` など）
 - **AWS:** フッターに表示するか、プロファイル（空欄なら `~/.aws/config`、`AWS_CONFIG_FILE` があればそのファイルで最初に見つかった SSO プロファイル）、`aws` の場所、aws だけに渡す環境変数（`AWS_CA_BUNDLE`、`AWS_REGION` など）
 
