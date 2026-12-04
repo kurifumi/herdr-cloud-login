@@ -128,6 +128,8 @@ npm test   # Node 22+
 
 `model.js` は Herdr に依存しない純粋なロジックで、`tests/` でテストしています。`main.js` は表示と実行を担当します。
 
+`main` への変更はプルリクエスト経由です。CI（`npm test`）の通過が必要で、マージは PR タイトルをコミットメッセージにしたスカッシュマージです。PR タイトルは [Conventional Commits](https://www.conventionalcommits.org/) 形式（`feat: …`、`fix: …`、`docs: …`）で書いてください。[release-please](https://github.com/googleapis/release-please) がそれを元にバージョンを上げて `CHANGELOG.md` を更新するリリース PR を作り、その PR をマージするとタグとリリースが作られます。
+
 ## ライセンス
 
 [MIT](LICENSE)
