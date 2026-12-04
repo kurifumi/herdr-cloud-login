@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release-please opens its PRs with GITHUB_TOKEN, which does not trigger
+  # pull_request workflows; its workflow runs this one on the PR branch instead.
+  workflow_dispatch:
 
 permissions:
   contents: read
