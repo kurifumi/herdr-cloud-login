@@ -128,6 +128,8 @@ npm test   # Node 22+
 
 `model.js` is pure logic with no Herdr imports, tested in `tests/`. `main.js` draws and runs things.
 
+Changes go to `main` through pull requests: CI (`npm test`) must pass, and PRs are squash-merged with the PR title as the commit message. Write PR titles as [Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`, `docs: …`); [release-please](https://github.com/googleapis/release-please) uses them to open a release PR that bumps the version and updates `CHANGELOG.md`. Merging that PR tags and publishes the release.
+
 ## License
 
 [MIT](LICENSE)
