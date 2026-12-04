@@ -2,6 +2,8 @@
 
 English | [日本語](README.ja.md)
 
+![Cloud Login: gcloud / AWS SSO login state in the Herdr footer](docs/images/hero.png)
+
 A [Herdr](https://herdr.dev) mod that keeps the login state of gcloud and the AWS CLI (SSO) in the footer,
 so you notice an expired session before an agent asks you to log in.
 
@@ -30,6 +32,8 @@ GCP uses Herdr's bundled `icons/gcloud.svg`; AWS uses the mod's `aws.svg` (singl
 - Login time and the estimated end of the session
 - The error, when something failed
 - `再確認` (check again) and `再ログイン` / `ログイン` (log in) buttons, `ターミナルで実行` (run in a terminal) at the bottom left, and the settings (gear) at the top right
+
+<img src="docs/images/popup.png" width="338" alt="Detail popup for AWS: session ending soon, with profile, account, role, user, login time and expiries">
 
 The UI text is Japanese.
 
@@ -88,6 +92,8 @@ On first use, open the settings (below) and check the environment variables pass
 ## Settings
 
 Open them with the gear at the top right of the popup, or `Cloud Login: Settings` in the command palette. They come in three groups:
+
+<img src="docs/images/settings.png" width="499" alt="Settings dialog with Shared, GCP and AWS sections">
 
 - **Shared (共通):** the check interval (at least 30 s, 300 s by default), the dot colours (vivid by default, or the theme's; samples are shown), and variables passed to both CLIs (a proxy's CA bundle in `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, ...)
 - **GCP:** show it in the footer or not, where `gcloud` is, and variables only gcloud gets (`CLOUDSDK_PYTHON`, ...)

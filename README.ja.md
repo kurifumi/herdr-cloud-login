@@ -2,6 +2,8 @@
 
 [English](README.md) | 日本語
 
+![Cloud Login: gcloud / AWS SSO のログイン状態を Herdr のフッターに表示](docs/images/hero.png)
+
 gcloud と AWS CLI（SSO）のログイン状態を [Herdr](https://herdr.dev) のフッターに常に表示する Mod です。
 エージェントに「ログインしてください」と言われる前に、切れていることに気付けるようにします。
 
@@ -30,6 +32,8 @@ GCP は Herdr 同梱の `icons/gcloud.svg`、AWS は Mod 内の `aws.svg`（単�
 - ログイン時刻とセッション期限（推定）
 - 失敗時はエラーの内容
 - `再確認` と `再ログイン`（切れているときは `ログイン`）ボタン、左下に `ターミナルで実行`、右上に設定（歯車）
+
+<img src="docs/images/popup.png" width="338" alt="AWS の詳細ポップアップ。まもなくセッションが切れる状態で、プロファイル・アカウント・ロール・ユーザー・ログイン時刻・期限を表示">
 
 ## ログイン
 
@@ -88,6 +92,8 @@ herdr-app check ~/.config/herdr-app/mods/cloud-login
 ポップアップ右上の歯車か、コマンドパレットの `Cloud Login: Settings` で設定画面を開きます。
 
 設定は「共通」「GCP」「AWS」の3つに分かれています。
+
+<img src="docs/images/settings.png" width="499" alt="共通・GCP・AWS に分かれた設定画面">
 
 - **共通:** 確認間隔（最小 30 秒、既定 300 秒）、ドットの色（「はっきりした色」＝既定、または「テーマに従う」。画面にサンプルが出ます）、両方の CLI に渡す環境変数（社内プロキシの証明書 `SSL_CERT_FILE`、`REQUESTS_CA_BUNDLE` など）
 - **GCP:** フッターに表示するか、`gcloud` の場所、gcloud だけに渡す環境変数（`CLOUDSDK_PYTHON` など）
