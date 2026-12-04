@@ -1,4 +1,5 @@
 {
+  "lang": "en",
   "awsProfile": "my-sso-profile",
   "intervalSec": 300,
   "providers": ["gcloud", "aws"],

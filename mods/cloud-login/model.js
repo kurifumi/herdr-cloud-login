@@ -1,5 +1,7 @@
 // Pure logic for the cloud-login mod: no herdr imports, tested by `npm test`.
 
+import { tr, langOf, DEFAULT_LANG } from "./i18n.js";
+
 export const PROVIDER_ORDER = ["gcloud", "aws"];
 
 export const PROVIDERS = {
@@ -16,13 +18,13 @@ export const MIN_INTERVAL_MS = 30 * 1000;
 
 /**
  * Reads the optional config.json (written by the settings dialog). Unknown or broken values fall back to defaults.
- * { "awsProfile": "my-profile", "intervalSec": 300, "providers": ["gcloud", "aws"],
+ * { "lang": "en", "awsProfile": "my-profile", "intervalSec": 300, "providers": ["gcloud", "aws"],
  *   "env": { "all": { "SSL_CERT_FILE": "/path/ca.pem" }, "gcloud": {}, "aws": { "AWS_CA_BUNDLE": "/path/ca.pem" } },
  *   "paths": { "gcloud": "/path/gcloud" } }
  * env.all goes to both CLIs, env.gcloud / env.aws to one.
  */
 export function parseConfig(text) {
-  const out = { awsProfile: null, intervalMs: DEFAULT_INTERVAL_MS, providers: [...PROVIDER_ORDER], env: emptyEnv(), paths: { gcloud: null, aws: null }, dotColors: DEFAULT_DOT_COLORS };
+  const out = { awsProfile: null, intervalMs: DEFAULT_INTERVAL_MS, providers: [...PROVIDER_ORDER], env: emptyEnv(), paths: { gcloud: null, aws: null }, dotColors: DEFAULT_DOT_COLORS, lang: DEFAULT_LANG };
   if (!text) return out;
   let raw;
   try {
@@ -38,6 +40,7 @@ export function parseConfig(text) {
     if (ids.length) out.providers = ids;
   }
   if (DOT_COLOR_MODES.includes(raw.dotColors)) out.dotColors = raw.dotColors;
+  out.lang = langOf(raw.lang);
   if (raw.env && typeof raw.env === "object") {
     for (const g of ENV_GROUPS) {
       const group = raw.env[g];
@@ -100,9 +103,9 @@ function shellQuote(arg) {
 }
 
 /** argv for terminal.open: a login shell (for PATH) that runs the command and waits before closing. */
-export function loginArgv(command, shell = "/bin/zsh") {
+export function loginArgv(command, lang = DEFAULT_LANG, shell = "/bin/zsh") {
   const cmd = command.map(shellQuote).join(" ");
-  return [shell, "-lic", `${cmd}; echo; printf '%s' '[Enter で閉じます] '; read _`];
+  return [shell, "-lic", `${cmd}; echo; printf '%s' ${shellQuote(tr(lang, "pressEnter"))}; read _`];
 }
 
 // ---- Variables passed to the CLIs ----
@@ -116,15 +119,15 @@ const SECRET_NAME = /SECRET|TOKEN|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_KEY
 const URL_CREDENTIALS = /^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/@\s:]+:[^/@\s]*@/i;
 
 /** Why this variable may not be passed, or null. */
-export function envProblem(name, value) {
-  if (!ENV_NAME.test(name)) return `${name}: 変数名が正しくありません`;
-  if (SECRET_NAME.test(name)) return `${name}: 秘密の値に見える名前は渡せません`;
-  if (URL_CREDENTIALS.test(value)) return `${name}: パスワード入りの URL は渡せません`;
+export function envProblem(name, value, lang = DEFAULT_LANG) {
+  if (!ENV_NAME.test(name)) return tr(lang, "envBadName", name);
+  if (SECRET_NAME.test(name)) return tr(lang, "envSecret", name);
+  if (URL_CREDENTIALS.test(value)) return tr(lang, "envUrlPassword", name);
   return null;
 }
 
 /** "K=V" lines (the settings textarea) into { env, errors }. Blank lines and # comments are skipped. */
-export function parseEnvLines(text) {
+export function parseEnvLines(text, lang = DEFAULT_LANG) {
   const env = {};
   const errors = [];
   for (const raw of (text ?? "").split(/\r?\n/)) {
@@ -132,11 +135,11 @@ export function parseEnvLines(text) {
     if (!line || line.startsWith("#")) continue;
     const m = /^([^=\s]+)\s*=\s*(.*)$/.exec(line);
     if (!m) {
-      errors.push(`「${line.slice(0, 40)}」: 名前=値 の形で書いてください`);
+      errors.push(tr(lang, "envLineFormat", line.slice(0, 40)));
       continue;
     }
     const value = m[2].replace(/^(["'])(.*)\1$/, "$2");
-    const problem = envProblem(m[1], value);
+    const problem = envProblem(m[1], value, lang);
     if (problem) errors.push(problem);
     else env[m[1]] = value;
   }
@@ -174,9 +177,9 @@ export function withEnv(command, env) {
 }
 
 /** Why a configured CLI path cannot be used, or null. "=" would make /usr/bin/env read it as a variable. */
-export function pathProblem(path) {
-  if (!path.startsWith("/")) return "/ から始まる絶対パスにしてください";
-  if (path.includes("=")) return "「=」を含むパスは使えません";
+export function pathProblem(path, lang = DEFAULT_LANG) {
+  if (!path.startsWith("/")) return tr(lang, "pathAbsolute");
+  if (path.includes("=")) return tr(lang, "pathEquals");
   return null;
 }
 
@@ -224,23 +227,25 @@ export function parseImport(stdout) {
 
 /**
  * The settings dialog's fields into config.json's object, or { errors } when something is wrong.
- * form: { awsProfile, intervalSec (text), providers [ids], envText { all, gcloud, aws }, paths { gcloud, aws } }
+ * form: { lang, awsProfile, intervalSec (text), providers [ids], envText { all, gcloud, aws }, paths { gcloud, aws }, dotColors }
+ * Errors are written in form.lang.
  */
 export function buildConfig(form) {
+  const lang = langOf(form.lang);
   const errors = [];
-  const out = {};
+  const out = { lang };
   const profile = (form.awsProfile ?? "").trim();
   if (profile) out.awsProfile = profile;
   const sec = Number((form.intervalSec ?? "").toString().trim() || DEFAULT_INTERVAL_MS / 1000);
-  if (!Number.isFinite(sec) || sec < MIN_INTERVAL_MS / 1000) errors.push(`確認間隔は ${MIN_INTERVAL_MS / 1000} 秒以上の数字にしてください`);
+  if (!Number.isFinite(sec) || sec < MIN_INTERVAL_MS / 1000) errors.push(tr(lang, "intervalMin", MIN_INTERVAL_MS / 1000));
   else out.intervalSec = Math.round(sec);
   const providers = PROVIDER_ORDER.filter((id) => form.providers?.includes(id));
-  if (!providers.length) errors.push("表示するサービスを1つ以上選んでください");
+  if (!providers.length) errors.push(tr(lang, "noProviders"));
   out.providers = providers;
   out.env = {};
   for (const g of ENV_GROUPS) {
-    const { env, errors: envErrors } = parseEnvLines(form.envText?.[g]);
-    const where = g === "all" ? "共通" : PROVIDERS[g].label;
+    const { env, errors: envErrors } = parseEnvLines(form.envText?.[g], lang);
+    const where = g === "all" ? tr(lang, "shared") : PROVIDERS[g].label;
     errors.push(...envErrors.map((e) => `${where}: ${e}`));
     if (Object.keys(env).length) out.env[g] = env;
   }
@@ -248,8 +253,8 @@ export function buildConfig(form) {
   for (const id of PROVIDER_ORDER) {
     const v = (form.paths?.[id] ?? "").trim();
     if (!v) continue;
-    const problem = pathProblem(v);
-    if (problem) errors.push(`${PROVIDERS[id].name} のパス: ${problem}`);
+    const problem = pathProblem(v, lang);
+    if (problem) errors.push(tr(lang, "pathOf", PROVIDERS[id].name, problem));
     else paths[id] = v;
   }
   if (Object.keys(paths).length) out.paths = paths;
@@ -396,59 +401,65 @@ export function formatWhen(ms, now = Date.now()) {
   return same ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
-/** Tooltip on a footer icon: "AWS: logined（until: 11:11）". */
-export function tooltipText(id, s, now = Date.now()) {
+/** Tooltip on a footer icon: "AWS: logged in (until 11:11)". */
+export function tooltipText(id, s, now = Date.now(), lang = DEFAULT_LANG) {
   const label = PROVIDERS[id].label;
   switch (s?.state) {
     case "ok":
-      return `${label}: logined（until: ${s.sessionEnd ? formatWhen(s.sessionEnd, now) : "learning…"}）`;
+      return tr(lang, "tipOk", label, s.sessionEnd ? formatWhen(s.sessionEnd, now) : tr(lang, "tipLearning"));
     case "expired":
-      return `${label}: expired`;
+      return tr(lang, "tipExpired", label);
     case "error":
-      return `${label}: unknown`;
+      return tr(lang, "tipUnknown", label);
     case "missing":
-      return `${label}: not installed`;
+      return tr(lang, "tipMissing", label);
     case "noprofile":
-      return `${label}: no SSO profile`;
+      return tr(lang, "tipNoProfile", label);
     default:
-      return `${label}: checking…`;
+      return tr(lang, "tipChecking", label);
   }
 }
 
-export const STATE_TEXT = {
-  ok: "ログイン中",
-  soon: "まもなくセッションが切れます",
-  loggingIn: "ブラウザで認証してください…",
-  expired: "ログインが切れています",
-  error: "確認できませんでした",
-  missing: "CLI が見つかりません",
-  noprofile: "SSO プロファイルが見つかりません",
-  checking: "確認中…",
+const STATE_KEYS = {
+  ok: "stateOk",
+  soon: "stateSoon",
+  loggingIn: "stateLoggingIn",
+  expired: "stateExpired",
+  error: "stateError",
+  missing: "stateMissing",
+  noprofile: "stateNoProfile",
+  checking: "stateChecking",
 };
 
+/** The popup's state line: a state, or "soon" / "loggingIn". Unknown states read as checking. */
+export function stateText(state, lang = DEFAULT_LANG) {
+  return tr(lang, STATE_KEYS[state] ?? STATE_KEYS.checking);
+}
+
 /** The popup's rows: [label, value] with null values left out. */
-export function detailRows(id, s, now = Date.now()) {
+export function detailRows(id, s, now = Date.now(), lang = DEFAULT_LANG) {
+  const L = (key, ...args) => tr(lang, key, ...args);
   const st = s ?? { state: "checking" };
   const rows = [];
   if (id === "aws") {
     const arn = parseArn(st.state === "ok" ? st.detail : null);
-    rows.push(["プロファイル", st.profile ?? null]);
-    rows.push(["SSO セッション", st.session ?? null]);
-    rows.push(["アカウント", arn.account]);
-    rows.push(["ロール", arn.role]);
-    rows.push(["ユーザー", arn.user]);
+    rows.push([L("rowProfile"), st.profile ?? null]);
+    rows.push([L("rowSsoSession"), st.session ?? null]);
+    rows.push([L("rowAccount"), arn.account]);
+    rows.push([L("rowRole"), arn.role]);
+    rows.push([L("rowUser"), arn.user]);
   } else {
-    rows.push(["アカウント", st.account ?? null]);
-    rows.push(["プロジェクト", st.project ?? null]);
+    rows.push([L("rowAccount"), st.account ?? null]);
+    rows.push([L("rowProject"), st.project ?? null]);
   }
-  if (st.loginAt) rows.push(["ログイン", formatWhen(st.loginAt, now)]);
+  if (st.loginAt) rows.push([L("rowLogin"), formatWhen(st.loginAt, now)]);
   if (st.state === "ok") {
-    rows.push(["セッション期限", st.sessionEnd
-      ? `${formatWhen(st.sessionEnd, now)}（推定 ${formatDuration(st.sessionMs)}）`
-      : "学習中（一度切れると分かります）"]);
-    rows.push(["トークン期限", st.until ? `${formatWhen(st.until, now)}（自動更新）` : null]);
+    rows.push([L("rowSessionEnd"), st.sessionEnd
+      ? L("sessionEstimate", formatWhen(st.sessionEnd, now), formatDuration(st.sessionMs))
+      : L("sessionLearning")]);
+    rows.push([L("rowTokenExpiry"), st.until ? L("tokenAuto", formatWhen(st.until, now)) : null]);
   }
-  rows.push(["最終確認", st.checkedAt ? formatWhen(st.checkedAt, now) : null]);
+  rows.push([L("rowLastCheck"), st.checkedAt ? formatWhen(st.checkedAt, now) : null]);
   return rows.filter(([, v]) => v);
 }
 
@@ -607,10 +618,10 @@ export const VIVID = {
 
 /** The dots the settings dialog shows as a sample, in this order. */
 export const DOT_KINDS = [
-  { kind: "ok", label: "ログイン中" },
-  { kind: "soon", label: "まもなく切れる" },
-  { kind: "expired", label: "切れた" },
-  { kind: "other", label: "確認中・不明" },
+  { kind: "ok", key: "dotOk" },
+  { kind: "soon", key: "dotSoon" },
+  { kind: "expired", key: "dotExpired" },
+  { kind: "other", key: "dotOther" },
 ];
 
 /**

@@ -1,0 +1,223 @@
+// UI text in English and Japanese. Pure data and one lookup: no herdr imports, tested by `npm test`.
+
+export const LANGS = ["en", "ja"];
+export const DEFAULT_LANG = "en";
+
+const en = {
+  // Footer tooltips
+  tipOk: (label, until) => `${label}: logged in (until ${until})`,
+  tipLearning: "learning…",
+  tipExpired: (label) => `${label}: expired`,
+  tipUnknown: (label) => `${label}: unknown`,
+  tipMissing: (label) => `${label}: not installed`,
+  tipNoProfile: (label) => `${label}: no SSO profile`,
+  tipChecking: (label) => `${label}: checking…`,
+  tipWaiting: (label) => `${label}: waiting for browser…`,
+
+  // Popup state line
+  stateOk: "Logged in",
+  stateSoon: "Session ends soon",
+  stateLoggingIn: "Sign in in your browser…",
+  stateExpired: "Logged out",
+  stateError: "Could not check",
+  stateMissing: "CLI not found",
+  stateNoProfile: "No SSO profile found",
+  stateChecking: "Checking…",
+
+  // Popup rows
+  rowProfile: "Profile",
+  rowSsoSession: "SSO session",
+  rowAccount: "Account",
+  rowRole: "Role",
+  rowUser: "User",
+  rowProject: "Project",
+  rowLogin: "Logged in at",
+  rowSessionEnd: "Session ends",
+  sessionEstimate: (when, dur) => `${when} (est. ${dur})`,
+  sessionLearning: "Learning (known after it first expires)",
+  rowTokenExpiry: "Token expiry",
+  tokenAuto: (when) => `${when} (auto-refresh)`,
+  rowLastCheck: "Last check",
+
+  // Popup buttons
+  settings: "Settings",
+  close: "Close",
+  inTerminal: "Run in terminal",
+  inTerminalTip: "When the browser does not open, or the CLI asks for input",
+  recheck: "Check again",
+  waiting: "Waiting…",
+  relogin: "Log in again",
+  login: "Log in",
+
+  // Notifications
+  noProfileDetail: "~/.aws/config has no profile that uses SSO (you can also name a profile in the settings)",
+  loggedIn: (name) => `Logged in to ${name}`,
+  expiredTitle: (name) => `${name} login expired`,
+  clickToLogin: "Click to log in",
+  soonTitle: (name) => `${name} session ends soon`,
+  clickToRelogin: "Click to log in again",
+  waitingTitle: (name) => `${name}: waiting for the browser`,
+  finishInBrowser: "Finish signing in in your browser",
+  loggingInTitle: (name) => `Logging in to ${name}`,
+  signInBrowser: "Sign in in your browser",
+  cliMissing: "CLI not found",
+  loginFailed: (name) => `${name} login failed`,
+  clickForTerminal: "Click to run it in a terminal",
+  pressEnter: "[Press Enter to close] ",
+
+  // Settings dialog
+  settingsTitle: "Cloud Login settings",
+  shared: "Shared",
+  language: "Language",
+  interval: "Interval (sec)",
+  dotColors: "Dot colours",
+  dotsTheme: "Follow theme",
+  dotsVivid: "Vivid",
+  dotLegend: (labels) => `Left to right: ${labels.join(" · ")}`,
+  dotOk: "logged in",
+  dotSoon: "ending soon",
+  dotExpired: "expired",
+  dotOther: "checking / unknown",
+  env: "Variables",
+  gcloudPath: "gcloud path",
+  awsPath: "aws path",
+  profile: "Profile",
+  profilePlaceholder: "Empty: the first SSO profile",
+  pathPlaceholder: "Empty: find it automatically",
+  shownInFooter: "Shown in the footer",
+  hiddenFromFooter: "Hidden from the footer",
+  settingsHelp: "Variables: one NAME=value per line. Shared ones go to both CLIs, a service's own only to that CLI. Secrets (names with TOKEN, SECRET, PASSWORD and so on, URLs with a password) cannot be saved. Values are passed as command arguments, so other processes on this machine can see them.",
+  importButton: "Import from shell",
+  importing: "Reading…",
+  cancel: "Cancel",
+  save: "Save",
+  importReading: "Reading your shell settings…",
+  importFailed: "Could not read your shell settings (zsh is needed)",
+  importSkipped: (names) => `${names.join(", ")} left out: they contain a password.`,
+  importDone: (n) => `Filled in ${n} variable${n === 1 ? "" : "s"}. Check them and press Save.`,
+  saveFailed: (why) => `Could not save: ${why}`,
+
+  // Validation
+  envBadName: (name) => `${name}: not a valid variable name`,
+  envSecret: (name) => `${name}: names that look like secrets cannot be passed`,
+  envUrlPassword: (name) => `${name}: URLs with a password cannot be passed`,
+  envLineFormat: (line) => `"${line}": write it as NAME=value`,
+  pathAbsolute: "use an absolute path starting with /",
+  pathEquals: "paths with \"=\" cannot be used",
+  intervalMin: (sec) => `The interval must be a number of at least ${sec} seconds`,
+  noProviders: "Choose at least one service to show",
+  pathOf: (name, problem) => `${name} path: ${problem}`,
+};
+
+const ja = {
+  tipOk: (label, until) => `${label}: ログイン中（期限: ${until}）`,
+  tipLearning: "学習中…",
+  tipExpired: (label) => `${label}: 切れています`,
+  tipUnknown: (label) => `${label}: 確認できません`,
+  tipMissing: (label) => `${label}: 未インストール`,
+  tipNoProfile: (label) => `${label}: SSO プロファイルなし`,
+  tipChecking: (label) => `${label}: 確認中…`,
+  tipWaiting: (label) => `${label}: ブラウザでの認証待ち…`,
+
+  stateOk: "ログイン中",
+  stateSoon: "まもなくセッションが切れます",
+  stateLoggingIn: "ブラウザで認証してください…",
+  stateExpired: "ログインが切れています",
+  stateError: "確認できませんでした",
+  stateMissing: "CLI が見つかりません",
+  stateNoProfile: "SSO プロファイルが見つかりません",
+  stateChecking: "確認中…",
+
+  rowProfile: "プロファイル",
+  rowSsoSession: "SSO セッション",
+  rowAccount: "アカウント",
+  rowRole: "ロール",
+  rowUser: "ユーザー",
+  rowProject: "プロジェクト",
+  rowLogin: "ログイン",
+  rowSessionEnd: "セッション期限",
+  sessionEstimate: (when, dur) => `${when}（推定 ${dur}）`,
+  sessionLearning: "学習中（一度切れると分かります）",
+  rowTokenExpiry: "トークン期限",
+  tokenAuto: (when) => `${when}（自動更新）`,
+  rowLastCheck: "最終確認",
+
+  settings: "設定",
+  close: "閉じる",
+  inTerminal: "ターミナルで実行",
+  inTerminalTip: "ブラウザが開かないときや、入力が必要なとき",
+  recheck: "再確認",
+  waiting: "認証待ち…",
+  relogin: "再ログイン",
+  login: "ログイン",
+
+  noProfileDetail: "~/.aws/config に SSO を使うプロファイルがありません（設定でプロファイル名も指定できます）",
+  loggedIn: (name) => `${name} にログインしました`,
+  expiredTitle: (name) => `${name} のログインが切れました`,
+  clickToLogin: "クリックでログインします",
+  soonTitle: (name) => `${name} のセッションがまもなく切れます`,
+  clickToRelogin: "クリックで再ログインします",
+  waitingTitle: (name) => `${name}: ブラウザでの認証を待っています`,
+  finishInBrowser: "ブラウザで認証を終えてください",
+  loggingInTitle: (name) => `${name} にログインします`,
+  signInBrowser: "ブラウザで認証してください",
+  cliMissing: "CLI が見つかりません",
+  loginFailed: (name) => `${name} のログインに失敗しました`,
+  clickForTerminal: "クリックするとターミナルで実行します",
+  pressEnter: "[Enter で閉じます] ",
+
+  settingsTitle: "Cloud Login の設定",
+  shared: "共通",
+  language: "言語",
+  interval: "確認間隔（秒）",
+  dotColors: "ドットの色",
+  dotsTheme: "テーマに従う",
+  dotsVivid: "はっきりした色",
+  dotLegend: (labels) => `左から ${labels.join("・")}`,
+  dotOk: "ログイン中",
+  dotSoon: "まもなく切れる",
+  dotExpired: "切れた",
+  dotOther: "確認中・不明",
+  env: "環境変数",
+  gcloudPath: "gcloud の場所",
+  awsPath: "aws の場所",
+  profile: "プロファイル",
+  profilePlaceholder: "空欄なら最初の SSO プロファイル",
+  pathPlaceholder: "空欄なら自動で探す",
+  shownInFooter: "フッターに表示しています",
+  hiddenFromFooter: "フッターに表示していません",
+  settingsHelp: "環境変数は 1 行に 名前=値。共通は両方の CLI に、各サービスの欄はその CLI だけに渡します。秘密の値（TOKEN・SECRET・PASSWORD などを含む名前、パスワード入りの URL）は保存できません。値はコマンドの引数で渡るため、同じ PC の他のプロセスから見えます。",
+  importButton: "シェルから取り込む",
+  importing: "読み込み中…",
+  cancel: "キャンセル",
+  save: "保存",
+  importReading: "シェルの設定を読んでいます…",
+  importFailed: "シェルの設定を読めませんでした（zsh が必要です）",
+  importSkipped: (names) => `${names.join(", ")} はパスワードを含むので入れていません。`,
+  importDone: (n) => `${n} 件を入れました。中身を確かめて「保存」を押してください。`,
+  saveFailed: (why) => `保存できませんでした: ${why}`,
+
+  envBadName: (name) => `${name}: 変数名が正しくありません`,
+  envSecret: (name) => `${name}: 秘密の値に見える名前は渡せません`,
+  envUrlPassword: (name) => `${name}: パスワード入りの URL は渡せません`,
+  envLineFormat: (line) => `「${line}」: 名前=値 の形で書いてください`,
+  pathAbsolute: "/ から始まる絶対パスにしてください",
+  pathEquals: "「=」を含むパスは使えません",
+  intervalMin: (sec) => `確認間隔は ${sec} 秒以上の数字にしてください`,
+  noProviders: "表示するサービスを1つ以上選んでください",
+  pathOf: (name, problem) => `${name} のパス: ${problem}`,
+};
+
+export const MESSAGES = { en, ja };
+
+/** A known language, else the default. */
+export function langOf(lang) {
+  return LANGS.includes(lang) ? lang : DEFAULT_LANG;
+}
+
+/** The text for `key` in `lang` (English when missing); functions get `args`. */
+export function tr(lang, key, ...args) {
+  const m = MESSAGES[langOf(lang)][key] ?? en[key];
+  if (m === undefined) return key;
+  return typeof m === "function" ? m(...args) : m;
+}

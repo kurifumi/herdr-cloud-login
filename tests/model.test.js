@@ -37,7 +37,7 @@ sso_start_url = https://legacy.awsapps.com/start
 
 test("parseConfig: defaults on missing or broken input", () => {
   for (const t of [null, "", "{", "42"]) {
-    assert.deepEqual(parseConfig(t), { awsProfile: null, intervalMs: DEFAULT_INTERVAL_MS, providers: ["gcloud", "aws"], env: { all: {}, gcloud: {}, aws: {} }, paths: { gcloud: null, aws: null }, dotColors: "vivid" });
+    assert.deepEqual(parseConfig(t), { awsProfile: null, intervalMs: DEFAULT_INTERVAL_MS, providers: ["gcloud", "aws"], env: { all: {}, gcloud: {}, aws: {} }, paths: { gcloud: null, aws: null }, dotColors: "vivid", lang: "en" });
   }
 });
 
@@ -78,6 +78,8 @@ test("loginArgv: runs in a login shell and waits before closing", () => {
   assert.equal(argv[1], "-lic");
   assert.match(argv[2], /^aws sso login --profile 'it'\\''s'; /);
   assert.match(argv[2], /read _$/);
+  assert.match(argv[2], /'\[Press Enter to close\] '; read _$/);
+  assert.match(loginArgv(["gcloud", "auth", "login"], "ja")[2], /'\[Enter で閉じます\] '; read _$/);
 });
 
 test("checkCommand", () => {
@@ -197,12 +199,15 @@ test("parseImport: only known, non-secret variables and the CLI paths", () => {
 
 test("buildConfig: form to config.json, or errors", () => {
   const ok = buildConfig({ awsProfile: " p ", intervalSec: "120", providers: ["aws"], envText: { all: "SSL_CERT_FILE=/s", gcloud: "", aws: "AWS_CA_BUNDLE=/ca.pem" }, paths: { gcloud: "", aws: "/usr/local/bin/aws" } });
-  assert.deepEqual(ok, { config: { awsProfile: "p", intervalSec: 120, providers: ["aws"], env: { all: { SSL_CERT_FILE: "/s" }, aws: { AWS_CA_BUNDLE: "/ca.pem" } }, paths: { aws: "/usr/local/bin/aws" } } });
+  assert.deepEqual(ok, { config: { lang: "en", awsProfile: "p", intervalSec: 120, providers: ["aws"], env: { all: { SSL_CERT_FILE: "/s" }, aws: { AWS_CA_BUNDLE: "/ca.pem" } }, paths: { aws: "/usr/local/bin/aws" } } });
   assert.deepEqual(buildConfig({ intervalSec: "", providers: ["gcloud", "aws"], envText: {} }).config,
-    { intervalSec: 300, providers: ["gcloud", "aws"], env: {} });
+    { lang: "en", intervalSec: 300, providers: ["gcloud", "aws"], env: {} });
   const bad = buildConfig({ intervalSec: "5", providers: [], envText: { aws: "AWS_SESSION_TOKEN=x" }, paths: { gcloud: "gcloud" } });
   assert.equal(bad.errors.length, 4);
   assert.ok(bad.errors.some((e) => e.startsWith("AWS: ")));
+  assert.ok(bad.errors.includes("Choose at least one service to show"));
+  const badJa = buildConfig({ lang: "ja", intervalSec: "5", providers: ["aws"], envText: { all: "nonsense" } });
+  assert.deepEqual(badJa.errors, ["確認間隔は 30 秒以上の数字にしてください", "共通: 「nonsense」: 名前=値 の形で書いてください"]);
   // What buildConfig writes, parseConfig reads back.
   assert.deepEqual(parseConfig(JSON.stringify(ok.config)).env, { all: { SSL_CERT_FILE: "/s" }, gcloud: {}, aws: { AWS_CA_BUNDLE: "/ca.pem" } });
 });
@@ -259,26 +264,34 @@ test("formatWhen: time today, date otherwise", () => {
   assert.equal(formatWhen(0, now), "--");
 });
 
-test("tooltipText: simple English line", () => {
+test("tooltipText: one line, in the chosen language", () => {
   const now = new Date(2026, 11, 4, 9, 0).getTime();
-  assert.equal(tip("aws", { state: "ok", sessionEnd: new Date(2026, 11, 4, 11, 11).getTime() }, now), "AWS: logined（until: 11:11）");
+  const end = new Date(2026, 11, 4, 11, 11).getTime();
+  assert.equal(tip("aws", { state: "ok", sessionEnd: end }, now), "AWS: logged in (until 11:11)");
   assert.equal(tip("aws", { state: "expired" }, now), "AWS: expired");
   assert.equal(tip("aws", undefined, now), "AWS: checking…");
+  assert.equal(tip("aws", { state: "ok", sessionEnd: end }, now, "ja"), "AWS: ログイン中（期限: 11:11）");
+  assert.equal(tip("gcloud", { state: "expired" }, now, "ja"), "GCP: 切れています");
 });
 
 test("detailRows", () => {
   const now = new Date(2026, 11, 4, 9, 0).getTime();
-  const aws = detailRows("aws", {
+  const aws = {
     state: "ok", profile: "my-profile", session: "my-sso", checkedAt: now,
     until: new Date(2026, 11, 4, 10, 42).getTime(),
     detail: "arn:aws:sts::1:assumed-role/AWSReservedSSO_Power_0123456789abcdef/me@example.com",
-  }, now);
-  assert.deepEqual(aws, [
+  };
+  assert.deepEqual(detailRows("aws", aws, now, "ja"), [
     ["プロファイル", "my-profile"], ["SSO セッション", "my-sso"], ["アカウント", "1"], ["ロール", "Power"],
     ["ユーザー", "me@example.com"], ["セッション期限", "学習中（一度切れると分かります）"],
     ["トークン期限", "10:42（自動更新）"], ["最終確認", "09:00"],
   ]);
-  assert.deepEqual(detailRows("gcloud", { state: "expired", account: "me@x" }, now), [["アカウント", "me@x"]]);
+  assert.deepEqual(detailRows("aws", aws, now), [
+    ["Profile", "my-profile"], ["SSO session", "my-sso"], ["Account", "1"], ["Role", "Power"],
+    ["User", "me@example.com"], ["Session ends", "Learning (known after it first expires)"],
+    ["Token expiry", "10:42 (auto-refresh)"], ["Last check", "09:00"],
+  ]);
+  assert.deepEqual(detailRows("gcloud", { state: "expired", account: "me@x" }, now), [["Account", "me@x"]]);
 });
 
 import { popupHeight } from "../mods/cloud-login/model.js";
@@ -389,11 +402,11 @@ test("isEndingSoon and formatDuration", () => {
 test("tooltip and popup show the session estimate", () => {
   const now = new Date(2026, 11, 4, 10, 0).getTime();
   const end = new Date(2026, 11, 4, 17, 42).getTime();
-  assert.equal(tip("aws", { state: "ok", sessionEnd: end }, now), "AWS: logined（until: 17:42）");
-  assert.equal(tip("aws", { state: "ok" }, now), "AWS: logined（until: learning…）");
-  const rows = detailRows("gcloud", { state: "ok", account: "a", loginAt: now - H, sessionEnd: end, sessionMs: 8 * H }, now);
-  assert.deepEqual(rows.find((r) => r[0] === "セッション期限"), ["セッション期限", "17:42（推定 8h）"]);
-  assert.deepEqual(detailRows("gcloud", { state: "ok" }, now).find((r) => r[0] === "セッション期限")[1], "学習中（一度切れると分かります）");
+  assert.equal(tip("aws", { state: "ok", sessionEnd: end }, now), "AWS: logged in (until 17:42)");
+  assert.equal(tip("aws", { state: "ok" }, now), "AWS: logged in (until learning…)");
+  const s = { state: "ok", account: "a", loginAt: now - H, sessionEnd: end, sessionMs: 8 * H };
+  assert.deepEqual(detailRows("gcloud", s, now).find((r) => r[0] === "Session ends"), ["Session ends", "17:42 (est. 8h)"]);
+  assert.deepEqual(detailRows("gcloud", s, now, "ja").find((r) => r[0] === "セッション期限"), ["セッション期限", "17:42（推定 8h）"]);
 });
 
 import { loginFailureText } from "../mods/cloud-login/model.js";
@@ -437,7 +450,7 @@ test("dotKind", () => {
   assert.equal(dotKind({ state: "error" }, now), "other");
 });
 
-import { pathProblem, cliFiles, splitStatus, hasErrorBox, canLogin, STATE_TEXT } from "../mods/cloud-login/model.js";
+import { pathProblem, cliFiles, splitStatus, hasErrorBox, canLogin, stateText } from "../mods/cloud-login/model.js";
 
 test("pathProblem and paths in config.json", () => {
   assert.equal(pathProblem("/usr/local/bin/aws"), null);
@@ -461,11 +474,36 @@ test("splitStatus keeps who-is-logged-in out of the persisted part", () => {
 });
 
 test("no SSO profile: its own message, no login button", () => {
-  const s = { state: "noprofile", detail: "~/.aws/config に SSO プロファイルがありません" };
+  const s = { state: "noprofile", detail: "~/.aws/config has no profile that uses SSO" };
   assert.equal(tooltipText("aws", s), "AWS: no SSO profile");
   assert.equal(hasErrorBox(s), true);
   assert.equal(canLogin(s), false);
   assert.equal(canLogin({ state: "missing" }), false);
   assert.equal(canLogin({ state: "expired" }), true);
-  assert.equal(STATE_TEXT.noprofile, "SSO プロファイルが見つかりません");
+  assert.equal(stateText("noprofile"), "No SSO profile found");
+  assert.equal(stateText("noprofile", "ja"), "SSO プロファイルが見つかりません");
+  assert.equal(stateText("bogus"), "Checking…");
+});
+
+import { MESSAGES, LANGS, DEFAULT_LANG, langOf, tr } from "../mods/cloud-login/i18n.js";
+
+test("i18n: every language has every message, of the same kind", () => {
+  const keys = Object.keys(MESSAGES.en).sort();
+  for (const lang of LANGS) {
+    assert.deepEqual(Object.keys(MESSAGES[lang]).sort(), keys, lang);
+    for (const k of keys) assert.equal(typeof MESSAGES[lang][k], typeof MESSAGES.en[k], `${lang}.${k}`);
+  }
+});
+
+test("i18n: language in config.json, lookups and fallbacks", () => {
+  assert.equal(DEFAULT_LANG, "en");
+  assert.equal(parseConfig(null).lang, "en");
+  assert.equal(parseConfig('{"lang":"ja"}').lang, "ja");
+  assert.equal(parseConfig('{"lang":"fr"}').lang, "en");
+  assert.equal(buildConfig({ lang: "ja", intervalSec: "300", providers: ["aws"], envText: {} }).config.lang, "ja");
+  assert.equal(langOf("xx"), "en");
+  assert.equal(tr("ja", "save"), "保存");
+  assert.equal(tr("xx", "save"), "Save");
+  assert.equal(tr("en", "importDone", 1), "Filled in 1 variable. Check them and press Save.");
+  assert.equal(tr("en", "no-such-key"), "no-such-key");
 });

@@ -18,7 +18,7 @@ import {
   detailRows,
   popupHeight,
   loginFailureText,
-  STATE_TEXT,
+  stateText,
   parseAwsSessions,
   profileStartUrl,
   awsTokenExpiry,
@@ -50,6 +50,7 @@ import {
   hasErrorBox,
   canLogin,
 } from "./model.js";
+import { tr, LANGS, DEFAULT_LANG } from "./i18n.js";
 
 const TICK_MS = 5000;
 const EXEC_TIMEOUT_MS = 20000;
@@ -198,6 +199,11 @@ export default class CloudLogin extends View {
     });
   }
 
+  /** Text in the language of the saved settings (the settings dialog uses the one being edited). */
+  L(key, ...args) {
+    return tr(this.settings ? this.form?.lang : this.lang ?? this.config?.lang, key, ...args);
+  }
+
   tick(cx) {
     if (window()?.visible === false) return;
     if (checkDue({ now: Date.now(), lastRun: this.lastRun, intervalMs: this.config.intervalMs, fastUntil: this.fastUntil })) this.refresh(cx);
@@ -239,7 +245,7 @@ export default class CloudLogin extends View {
       memory[id] = parts.memory;
     }
     globalThis[MEMORY_KEY] = memory;
-    setShared(STATUS_KEY, { providers: this.config.providers, status, dotColors: this.config.dotColors });
+    setShared(STATUS_KEY, { providers: this.config.providers, status, dotColors: this.config.dotColors, lang: this.config.lang });
   }
 
   async loadConfig() {
@@ -254,7 +260,7 @@ export default class CloudLogin extends View {
     const prev = this.status[id] ?? { state: "checking" };
     let next;
     if (id === "aws" && !this.awsProfile) {
-      next = { state: "noprofile", detail: "~/.aws/config に SSO を使うプロファイルがありません（設定でプロファイル名も指定できます）" };
+      next = { state: "noprofile", detail: this.L("noProfileDetail") };
     } else {
       const r = await runCli(checkCommand(id, this.awsProfile), this.config);
       if (r.missing) next = { state: "missing" };
@@ -280,13 +286,13 @@ export default class CloudLogin extends View {
       // Logged in (perhaps from the terminal) while the background run still waits for its browser
       // callback: stop showing "waiting". The run cannot be cancelled; it ends quietly.
       this.endLogin(id);
-      notify({ title: `${PROVIDERS[id].name} にログインしました`, level: "success", timeout: 4000 });
+      notify({ title: this.L("loggedIn", PROVIDERS[id].name), level: "success", timeout: 4000 });
     }
 
     if (shouldWarn(prev.state, next.state)) {
       notify({
-        title: `${PROVIDERS[id].name} のログインが切れました`,
-        body: "クリックでログインします",
+        title: this.L("expiredTitle", PROVIDERS[id].name),
+        body: this.L("clickToLogin"),
         level: "warning",
         action: { name: `cloud-login.login-${id}` },
       });
@@ -312,8 +318,8 @@ export default class CloudLogin extends View {
     if (isEndingSoon(next.state, next.sessionEnd, next.checkedAt) && learn.warnedFor !== next.sessionEnd) {
       learn.warnedFor = next.sessionEnd;
       notify({
-        title: `${PROVIDERS[id].name} のセッションがまもなく切れます`,
-        body: "クリックで再ログインします",
+        title: this.L("soonTitle", PROVIDERS[id].name),
+        body: this.L("clickToRelogin"),
         level: "warning",
         action: { name: `cloud-login.login-${id}` },
       });
@@ -328,7 +334,7 @@ export default class CloudLogin extends View {
   loginInBackground(id, cx) {
     const name = PROVIDERS[id].name;
     if (this.loggingIn[id]) {
-      notify({ title: `${name}: ブラウザでの認証を待っています`, body: "ブラウザで認証を終えてください", level: "info", timeout: 4000 });
+      notify({ title: this.L("waitingTitle", name), body: this.L("finishInBrowser"), level: "info", timeout: 4000 });
       return;
     }
     this.loggingIn[id] = true;
@@ -336,7 +342,7 @@ export default class CloudLogin extends View {
     const gen = (this.loginGen[id] ?? 0) + 1;
     this.loginGen[id] = gen;
     this.markLoginStarted(id);
-    notify({ title: `${name} にログインします`, body: "ブラウザで認証してください", level: "info", timeout: 4000 });
+    notify({ title: this.L("loggingInTitle", name), body: this.L("signInBrowser"), level: "info", timeout: 4000 });
     cx?.notify();
     try {
       cx.spawn(async (cx) => {
@@ -351,12 +357,12 @@ export default class CloudLogin extends View {
         this.loginGen[id] = gen + 1;
         const res = r?.res;
         if (res && res.code === 0) {
-          notify({ title: `${name} にログインしました`, level: "success", timeout: 4000 });
+          notify({ title: this.L("loggedIn", name), level: "success", timeout: 4000 });
         } else {
-          const why = res ? loginFailureText(res) : r?.missing ? "CLI が見つかりません" : (r?.error ?? "unknown");
+          const why = res ? loginFailureText(res) : r?.missing ? this.L("cliMissing") : (r?.error ?? "unknown");
           notify({
-            title: `${name} のログインに失敗しました`,
-            body: `${why}\nクリックするとターミナルで実行します`,
+            title: this.L("loginFailed", name),
+            body: `${why}\n${this.L("clickForTerminal")}`,
             level: "error",
             action: { name: `cloud-login.terminal-login-${id}` },
           });
@@ -382,7 +388,7 @@ export default class CloudLogin extends View {
     this.endLogin(id);
     // The terminal's own shell reads .zshrc, so only the CLI's configured path is applied here.
     const [bin, ...args] = loginCommand(id, this.awsProfile);
-    const argv = loginArgv([this.config.paths?.[bin] ?? bin, ...args]);
+    const argv = loginArgv([this.config.paths?.[bin] ?? bin, ...args], this.config.lang);
     run("terminal.open", { argv, place: "tab", name: `${PROVIDERS[id].name} login` });
     this.markLoginStarted(id);
     cx?.notify();
@@ -414,7 +420,7 @@ export default class CloudLogin extends View {
     return h_flex().id(`login-${id}`).flex_none().gap(5).items_center().px(6).py(3).rounded(4)
       .cursor_pointer()
       .hover((st) => st.bg(t.hover))
-      .tooltip(this.loggingIn[id] ? `${PROVIDERS[id].label}: waiting for browser…` : tooltipText(id, s))
+      .tooltip(this.loggingIn[id] ? this.L("tipWaiting", PROVIDERS[id].label) : tooltipText(id, s, Date.now(), this.config.lang))
       .on_mouse_down("left", (e) => {
         // The icon's top and right edge in window px, to place the popup above it.
         const lx = e.local_position?.x ?? 0;
@@ -449,7 +455,8 @@ export default class CloudLogin extends View {
     const id = this.detail;
     const data = shared(STATUS_KEY);
     const s = { ...(data?.status?.[id] ?? { state: "checking" }), ...(globalThis[MEMORY_KEY]?.[id] ?? {}) };
-    const rows = detailRows(id, s);
+    this.lang = data?.lang ?? DEFAULT_LANG;
+    const rows = detailRows(id, s, Date.now(), this.lang);
     const close = () => closeOverlay(props().overlay);
     const showError = hasErrorBox(s);
     const height = popupHeight(id, s);
@@ -458,11 +465,11 @@ export default class CloudLogin extends View {
         h_flex().flex_none().h(42).pl(14).pr(8).gap(6).items_center().border_b(1).border_color(t.border)
           .child(svg(PROVIDERS[id].icon).flex_none().size(16).text_color(t.foreground))
           .child(div().flex_1().font_semibold().text_size(13).child(PROVIDERS[id].name))
-          .child(this.iconButton(t, "open-settings", "設定", svg("mods/cloud-login/gear.svg").size(15), () => {
+          .child(this.iconButton(t, "open-settings", this.L("settings"), svg("mods/cloud-login/gear.svg").size(15), () => {
             close();
             openSettings();
           }))
-          .child(this.iconButton(t, "close-detail", "閉じる", div().text_size(13).child("✕"), close)),
+          .child(this.iconButton(t, "close-detail", this.L("close"), div().text_size(13).child("✕"), close)),
       )
       .child(
         div().flex_1().flex().flex_col().px(14).py(8)
@@ -471,9 +478,7 @@ export default class CloudLogin extends View {
               .child(div().flex_none().size(8).rounded(4).bg(stateColor(t, s, data?.dotColors ?? DEFAULT_DOT_COLORS)))
               .child(div().font_semibold().text_color(s.state === "expired" && !s.loggingIn ? t.blocked : t.foreground)
                 .when(Boolean(s.loggingIn), (el) => el.loop("opacity", { from: 0.4, to: 1, period: 1200 }))
-                .child(s.loggingIn ? STATE_TEXT.loggingIn
-                  : isEndingSoon(s.state, s.sessionEnd, Date.now()) ? STATE_TEXT.soon
-                  : STATE_TEXT[s.state] ?? STATE_TEXT.checking)),
+                .child(stateText(s.loggingIn ? "loggingIn" : isEndingSoon(s.state, s.sessionEnd, Date.now()) ? "soon" : s.state, this.lang))),
           )
           .children(rows.map(([k, v]) =>
             h_flex().h(22).gap(10).items_center()
@@ -489,17 +494,17 @@ export default class CloudLogin extends View {
           .when(canLogin(s), (el) => el.child(
             div().id("in-terminal").flex_none().text_size(11).text_color(t.dim).cursor_pointer()
               .hover((st) => st.text_color(t.foreground))
-              .tooltip("ブラウザが開かないときや、入力が必要なとき")
+              .tooltip(this.L("inTerminalTip"))
               .on_click(() => {
                 run(`cloud-login.terminal-login-${id}`);
                 close();
               })
-              .child("ターミナルで実行"),
+              .child(this.L("inTerminal")),
           ))
           .child(div().flex_1())
-          .child(this.button(t, "recheck", "再確認", false, () => run("cloud-login.refresh")))
+          .child(this.button(t, "recheck", this.L("recheck"), false, () => run("cloud-login.refresh")))
           .when(canLogin(s), (el) => el.child(this.button(t, "relogin",
-            s.loggingIn ? "認証待ち…" : s.state === "ok" ? "再ログイン" : "ログイン", true, () => {
+            s.loggingIn ? this.L("waiting") : s.state === "ok" ? this.L("relogin") : this.L("login"), true, () => {
               run(`cloud-login.login-${id}`);
               close();
             }))),
@@ -509,11 +514,10 @@ export default class CloudLogin extends View {
   // ---- Settings dialog ----
 
   initSettings(cx) {
-    this.form = { providers: [...PROVIDER_ORDER], dotColors: DEFAULT_DOT_COLORS };
+    this.form = { providers: [...PROVIDER_ORDER], dotColors: DEFAULT_DOT_COLORS, lang: DEFAULT_LANG };
     this.message = null;
     this.busy = false;
     this.inputs = {
-      awsProfile: InputState.new({ placeholder: "空欄なら最初の SSO プロファイル" }),
       intervalSec: InputState.new({ placeholder: "300" }),
       // Code editors in shell mode, so NAME=value lines are coloured like a .env file.
       env: Object.fromEntries(ENV_GROUPS.map((g) => [g, EditorState.new({
@@ -524,36 +528,58 @@ export default class CloudLogin extends View {
         font_size: ENV_FONT_PX,
         syntax: envSyntax(theme()),
       })])),
-      gcloud: InputState.new({ placeholder: "空欄なら自動で探す" }),
-      aws: InputState.new({ placeholder: "空欄なら自動で探す" }),
     };
+    this.makeTextInputs({});
     // The editors do not grow by themselves: re-render on edits so their height follows the lines.
     for (const g of ENV_GROUPS) this.inputs.env[g].on("change", (_e, cx) => cx.notify());
     cx.spawn(async (cx) => {
       const c = parseConfig(await readTextFile(configPath()).catch(() => null));
-      this.inputs.awsProfile.set_value(c.awsProfile ?? "");
+      this.form.lang = c.lang;
+      this.makeTextInputs({ awsProfile: c.awsProfile ?? "", gcloud: c.paths.gcloud ?? "", aws: c.paths.aws ?? "" });
       this.inputs.intervalSec.set_value(String(Math.round(c.intervalMs / 1000)));
       for (const g of ENV_GROUPS) this.inputs.env[g].set_value(envLinesText(c.env[g]));
-      this.inputs.gcloud.set_value(c.paths.gcloud ?? "");
-      this.inputs.aws.set_value(c.paths.aws ?? "");
       this.form.providers = c.providers;
       this.form.dotColors = c.dotColors;
       cx.notify();
     });
   }
 
-  /** Reads .zshrc once and fills the fields with what it finds; nothing is saved until 保存. */
+  /**
+   * (Re)creates the inputs whose placeholders are text: a placeholder is fixed when the state is made,
+   * so a language switch makes new ones, keeping the values.
+   */
+  makeTextInputs(values) {
+    const make = (key, placeholder) => {
+      const old = this.inputs[key];
+      const value = values[key] ?? old?.value() ?? "";
+      this.inputs[key] = InputState.new({ placeholder: this.L(placeholder), value });
+      old?.release();
+    };
+    make("awsProfile", "profilePlaceholder");
+    make("gcloud", "pathPlaceholder");
+    make("aws", "pathPlaceholder");
+  }
+
+  setLang(lang, cx) {
+    if (this.form.lang === lang) return;
+    this.form.lang = lang;
+    this.makeTextInputs({});
+    this.message = null;
+    cx.notify();
+  }
+
+  /** Reads .zshrc once and fills the fields with what it finds; nothing is saved until Save. */
   importFromShell(cx) {
     if (this.busy) return;
     this.busy = true;
-    this.message = { kind: "info", text: "シェルの設定を読んでいます…" };
+    this.message = { kind: "info", text: this.L("importReading") };
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         const r = await exec("/bin/zsh", ["-lic", importScript()], { timeout: EXEC_TIMEOUT_MS }).catch(() => null);
         const found = parseImport(r?.stdout);
         if (!found) {
-          this.message = { kind: "error", text: "シェルの設定を読めませんでした（zsh が必要です）" };
+          this.message = { kind: "error", text: this.L("importFailed") };
           return;
         }
         // An imported variable lands in its own group and leaves the others (no duplicates).
@@ -565,8 +591,8 @@ export default class CloudLogin extends View {
         }
         for (const id of PROVIDER_ORDER) if (found.paths[id] && !this.inputs[id].value().trim()) this.inputs[id].set_value(found.paths[id]);
         const n = ENV_GROUPS.reduce((sum, g) => sum + Object.keys(found.env[g]).length, 0);
-        const skipped = found.skipped.length ? `\n${found.skipped.join(", ")} はパスワードを含むので入れていません。` : "";
-        this.message = { kind: "info", text: `${n} 件を入れました。中身を確かめて「保存」を押してください。${skipped}` };
+        const skipped = found.skipped.length ? `\n${this.L("importSkipped", found.skipped)}` : "";
+        this.message = { kind: "info", text: `${this.L("importDone", n)}${skipped}` };
       } finally {
         this.busy = false;
         cx.notify();
@@ -576,6 +602,7 @@ export default class CloudLogin extends View {
 
   saveSettings(cx) {
     const built = buildConfig({
+      lang: this.form.lang,
       awsProfile: this.inputs.awsProfile.value(),
       intervalSec: this.inputs.intervalSec.value(),
       providers: this.form.providers,
@@ -592,7 +619,7 @@ export default class CloudLogin extends View {
       try {
         await fs.writeFile(configPath(), `${JSON.stringify(built.config, null, 2)}\n`);
       } catch (e) {
-        this.message = { kind: "error", text: `保存できませんでした: ${String(e?.message ?? e)}` };
+        this.message = { kind: "error", text: this.L("saveFailed", String(e?.message ?? e)) };
         cx.notify();
         return;
       }
@@ -620,7 +647,7 @@ export default class CloudLogin extends View {
       const on = this.form.providers.includes(id);
       // A switch: track with a knob that sits right when on.
       return div().id(`provider-${id}`).flex_none().cursor_pointer()
-        .tooltip(on ? "フッターに表示しています" : "フッターに表示していません")
+        .tooltip(on ? this.L("shownInFooter") : this.L("hiddenFromFooter"))
         .on_click((_e, cx) => this.toggleProvider(id, cx))
         .child(h_flex().flex_none().w(30).h(18).px(2).rounded(9).items_center()
           .when(on, (el) => el.justify_end().bg(t.solid))
@@ -640,15 +667,26 @@ export default class CloudLogin extends View {
             .flex().items_center().justify_center()
             .when(on, (el) => el.child(div().size(6).rounded(3).bg(t.accent))))
           .child(div().text_size(12).text_color(on ? t.foreground : t.muted).child(label)))
-        .child(h_flex().gap(10).pl(18).items_center().children(DOT_KINDS.map(({ kind, label: what }) =>
-          div().id(`dot-${mode}-${kind}`).flex_none().size(8).rounded(4).bg(dotColor(kind, mode, t, dark)).tooltip(what))));
+        .child(h_flex().gap(10).pl(18).items_center().children(DOT_KINDS.map(({ kind, key }) =>
+          div().id(`dot-${mode}-${kind}`).flex_none().size(8).rounded(4).bg(dotColor(kind, mode, t, dark)).tooltip(this.L(key)))));
     };
     const dotsRow = v_flex().gap(4).pt(4).pb(2)
       .child(h_flex().gap(10).items_start()
-        .child(div().flex_none().w(110).pt(8).text_color(t.muted).child("ドットの色"))
-        .child(h_flex().flex_1().gap(8).child(tile("theme", "テーマに従う")).child(tile("vivid", "はっきりした色"))))
+        .child(div().flex_none().w(110).pt(8).text_color(t.muted).child(this.L("dotColors")))
+        .child(h_flex().flex_1().gap(8).child(tile("theme", this.L("dotsTheme"))).child(tile("vivid", this.L("dotsVivid")))))
       .child(div().pl(120).text_size(10.5).text_color(t.dim)
-        .child(`左から ${DOT_KINDS.map((d) => d.label).join("・")}`));
+        .child(this.L("dotLegend", DOT_KINDS.map((d) => this.L(d.key)))));
+    // EN | JA: a segmented switch; the dialog redraws in the chosen language at once.
+    const langSwitch = h_flex().flex_none().p(2).gap(2).rounded(6).border_1().border_color(t.input).bg(t.background)
+      .children(LANGS.map((lang) => {
+        const on = this.form.lang === lang;
+        return div().id(`lang-${lang}`).flex_none().w(40).h(22).rounded(4).flex().items_center().justify_center()
+          .text_size(11.5).font_semibold().cursor_pointer()
+          .when(on, (el) => el.bg(t.solid).text_color(t.solid_foreground))
+          .when(!on, (el) => el.text_color(t.muted).hover((st) => st.bg(t.hover).text_color(t.foreground)))
+          .on_click((_e, cx) => this.setLang(lang, cx))
+          .child(lang.toUpperCase());
+      }));
     const card = (head, rows) => v_flex().mt(10).px(12).pb(8).rounded(7).border_1().border_color(t.border).bg(t.background)
       .child(h_flex().h(36).gap(8).items_center().border_b(1).border_color(t.border).mb(4).child(head))
       .children(rows);
@@ -660,8 +698,8 @@ export default class CloudLogin extends View {
     const msg = this.message;
     return v_flex().id("settings").w(SETTINGS_W).h(SETTINGS_H).bg(t.popover).text_size(12).text_color(t.foreground)
       .child(h_flex().flex_none().h(44).pl(16).pr(10).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_1().font_semibold().text_size(14).child("Cloud Login の設定"))
-        .child(this.iconButton(t, "close-settings", "閉じる", div().text_size(13).child("✕"), () => closeOverlay(props().overlay))))
+        .child(div().flex_1().font_semibold().text_size(14).child(this.L("settingsTitle")))
+        .child(this.iconButton(t, "close-settings", this.L("close"), div().text_size(13).child("✕"), () => closeOverlay(props().overlay))))
       .when(Boolean(msg), (el) => el.child(
         // A bar under the title, outside the scrolling body, so it is always seen.
         h_flex().flex_none().px(16).py(8).gap(8).items_start().border_b(1).border_color(t.border)
@@ -675,29 +713,30 @@ export default class CloudLogin extends View {
       ))
       .child(
         v_flex().id("settings-body").flex_1().min_h(0).overflow_y_scroll().px(16).pt(2).pb(12)
-          .child(card(h_flex().flex_1().gap(8).items_center().children(head(null, "共通")), [
-            row("確認間隔（秒）", field(Input.new(this.inputs.intervalSec)).h(28)),
+          .child(card(h_flex().flex_1().gap(8).items_center().children(head(null, this.L("shared"))), [
+            row(this.L("language"), h_flex().child(langSwitch)),
+            row(this.L("interval"), field(Input.new(this.inputs.intervalSec)).h(28)),
             dotsRow,
-            envRow("all", "環境変数"),
+            envRow("all", this.L("env")),
           ]))
           .child(card(h_flex().flex_1().gap(8).items_center().children(head(PROVIDERS.gcloud.icon, "GCP", "gcloud")), [
-            row("gcloud の場所", field(Input.new(this.inputs.gcloud)).h(28)),
-            envRow("gcloud", "環境変数"),
+            row(this.L("gcloudPath"), field(Input.new(this.inputs.gcloud)).h(28)),
+            envRow("gcloud", this.L("env")),
           ]))
           .child(card(h_flex().flex_1().gap(8).items_center().children(head(PROVIDERS.aws.icon, "AWS", "aws")), [
-            row("プロファイル", field(Input.new(this.inputs.awsProfile)).h(28)),
-            row("aws の場所", field(Input.new(this.inputs.aws)).h(28)),
-            envRow("aws", "環境変数"),
+            row(this.L("profile"), field(Input.new(this.inputs.awsProfile)).h(28)),
+            row(this.L("awsPath"), field(Input.new(this.inputs.aws)).h(28)),
+            envRow("aws", this.L("env")),
           ]))
           .child(div().pt(10).text_size(11).text_color(t.dim)
-            .child("環境変数は 1 行に 名前=値。共通は両方の CLI に、各サービスの欄はその CLI だけに渡します。秘密の値（TOKEN・SECRET・PASSWORD などを含む名前、パスワード入りの URL）は保存できません。値はコマンドの引数で渡るため、同じ PC の他のプロセスから見えます。"))
+            .child(this.L("settingsHelp")))
       )
       .child(
         h_flex().flex_none().h(54).px(16).gap(8).items_center().border_t(1).border_color(t.border)
-          .child(this.button(t, "import", this.busy ? "読み込み中…" : "シェルから取り込む", false, (_e, cx) => this.importFromShell(cx)))
+          .child(this.button(t, "import", this.busy ? this.L("importing") : this.L("importButton"), false, (_e, cx) => this.importFromShell(cx)))
           .child(div().flex_1())
-          .child(this.button(t, "cancel", "キャンセル", false, () => closeOverlay(props().overlay)))
-          .child(this.button(t, "save", "保存", true, (_e, cx) => this.saveSettings(cx))),
+          .child(this.button(t, "cancel", this.L("cancel"), false, () => closeOverlay(props().overlay)))
+          .child(this.button(t, "save", this.L("save"), true, (_e, cx) => this.saveSettings(cx))),
       );
   }
 
