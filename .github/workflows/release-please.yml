@@ -26,5 +26,10 @@ jobs:
         if: ${{ steps.release.outputs.prs_created == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          # Parsed in the shell: env expressions are evaluated even when `if` skips
+          # the step, and fromJSON('') fails on runs that open no release PR.
+          PR_JSON: ${{ steps.release.outputs.pr }}
+        run: |
+          branch=$(jq -r '.headBranchName // empty' <<<"$PR_JSON")
+          [ -n "$branch" ] || { echo "No release PR branch; skipping."; exit 0; }
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
